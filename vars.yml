@@ -1,0 +1,5 @@
+wireguard_package:
+  Debian: wireguard
+  Alpine: wireguard-tools
+
+wireguard_port: 21505
