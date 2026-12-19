@@ -1,0 +1,12 @@
+- name: Install WireGuard
+  hosts: hosts
+  become: true
+  vars:
+    wireguard_package:
+      Debian: wireguard
+      Alpine: wireguard-tools
+  tasks:
+    - name: Install WireGuard package
+      ansible.builtin.package:
+        name: "{{ wireguard_package[ansible_facts['distribution']] }}"
+        state: present
