@@ -1,6 +1,8 @@
 - name: Install WireGuard
   hosts: hosts
   become: true
+  vars_files:
+    - vault.yml
   vars:
     wireguard_package:
       Debian: wireguard
