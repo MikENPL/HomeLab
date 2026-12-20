@@ -1,0 +1,37 @@
+- name: Install WireGuard package
+  ansible.builtin.package:
+    name: "{{ wireguard_package[ansible_facts['distribution']] }}"
+    state: present
+
+- name: Create WireGuard directory
+  ansible.builtin.file:
+    path: /etc/wireguard
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: Deploy WireGuard configuration
+  ansible.builtin.template:
+    src: "{{ inventory_hostname }}.conf.j2"
+    dest: /etc/wireguard/wg0.conf
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  diff: false
+  notify: Restart WireGuard
+
+- name: Create WireGuard OpenRC service
+  ansible.builtin.file:
+    src: /etc/init.d/wg-quick
+    dest: /etc/init.d/wg-quick.wg0
+    state: link
+  when: ansible_facts['distribution'] == 'Alpine'
+
+- name: Enable and start WireGuard
+  ansible.builtin.service:
+    name: "{{ wireguard_service[ansible_facts['distribution']] }}"
+    enabled: true
+    state: started
+

@@ -1,0 +1,11 @@
+wireguard_package:
+  Debian: wireguard
+  Alpine:
+    - wireguard-tools
+    - wireguard-tools-openrc
+
+wireguard_service:
+  Debian: wg-quick@wg0
+  Alpine: wg-quick.wg0
+
+wireguard_port: 21505
