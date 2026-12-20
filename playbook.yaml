@@ -8,3 +8,14 @@
   roles:
     - role: wireguard
       tags: [wireguard]
+
+- name: Configure media server
+  hosts: raspberry
+  become: true
+
+  vars_files:
+    - vault.yml
+
+  roles:
+    - role: navidrome
+      tags: [navidrome]

@@ -1,0 +1,4 @@
+- name: Restart Navidrome
+  ansible.builtin.service:
+    name: navidrome
+    state: restarted

@@ -1,0 +1,30 @@
+- name: Download Navidrome
+  ansible.builtin.get_url:
+    url: https://github.com/navidrome/navidrome/releases/download/v0.65.0/navidrome_0.65.0_linux_arm64.deb
+    dest: /var/cache/navidrome.deb
+    mode: '0644'
+
+- name: Install Navidrome
+  ansible.builtin.apt:
+    deb: /var/cache/navidrome.deb
+
+- name: Create music directory
+  ansible.builtin.file:
+    path: "{{ navidrome_music_folder }}"
+    state: directory
+    mode: '0755'
+
+- name: Install Navidrome config
+  ansible.builtin.template:
+    src: navidrome.toml
+    dest: /etc/navidrome/navidrome.toml
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart Navidrome
+
+- name: Enable and start Navidrome
+  ansible.builtin.service:
+    name: navidrome
+    enabled: true
+    state: started
