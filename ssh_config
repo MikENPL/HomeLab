@@ -1,0 +1,20 @@
+Host frog
+    HostName frog02.frogvps.dev
+    User frog
+    Port 11505
+    IdentityFile ~/.ssh/frog
+
+Host raspberry-local
+    HostName 192.168.0.102
+
+Host raspberry-remote
+    HostName 10.10.10.2
+    ProxyJump frog
+
+Host raspberry-local raspberry-remote
+    User mik
+    IdentityFile ~/.ssh/raspberry
+
+Host *
+    IdentitiesOnly yes
+    StrictHostKeyChecking yes

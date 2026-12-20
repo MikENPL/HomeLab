@@ -1,0 +1,10 @@
+all:
+  children:
+    hosts:
+      vars:
+        ansible_become_password: "{{ sudo_passwords[inventory_hostname] }}"
+      hosts:
+        frog:
+          ansible_host: frog
+        raspberry:
+          ansible_host: raspberry-remote
