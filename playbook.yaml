@@ -1,4 +1,4 @@
-- name: Configure HomeLab
+- name: Configure VPN
   hosts: hosts
   become: true
 
@@ -19,3 +19,14 @@
   roles:
     - role: navidrome
       tags: [navidrome]
+
+- name: Configure reverse proxy
+  hosts: frog
+  become: true
+
+  vars_files:
+    - vault.yml
+
+  roles:
+    - role: nginx
+      tags: [nginx]

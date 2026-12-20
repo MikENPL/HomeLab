@@ -1,0 +1,19 @@
+- name: Install Nginx
+  ansible.builtin.package:
+    name: nginx
+    state: present
+
+- name: Install Nginx config
+  ansible.builtin.template:
+    src: navidrome.conf
+    dest: /etc/nginx/http.d/
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart Nginx
+
+- name: Enable and start Nginx
+  ansible.builtin.service:
+    name: nginx
+    enabled: true
+    state: started
