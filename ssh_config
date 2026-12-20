@@ -17,4 +17,4 @@ Host raspberry-local raspberry-remote
 
 Host *
     IdentitiesOnly yes
-    StrictHostKeyChecking yes
+    StrictHostKeyChecking accept-new
