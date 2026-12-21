@@ -20,6 +20,17 @@
     - role: navidrome
       tags: [navidrome]
 
+- name: Configure downloader
+  hosts: raspberry
+  become: true
+
+  vars_files:
+    - vault.yml
+
+  roles:
+    - role: downtify
+      tags: [downtify]
+
 - name: Configure reverse proxy
   hosts: frog
   become: true

@@ -1,1 +1,3 @@
-MusicFolder = "{{ navidrome_music_folder }}"
+MusicFolder = "{{ music_folder }}"
+BaseUrl = "{{ navidrome_url }}"
+Port = {{ navidrome_port }}

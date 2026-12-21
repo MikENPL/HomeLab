@@ -1,0 +1,9 @@
+frog_ip: 10.10.10.1
+raspberry_ip: 10.10.10.2
+
+downtify_port: 8000
+nginx_port: 21505
+navidrome_port: 4533
+
+music_folder: /srv/music
+navidrome_url: /navidrome/

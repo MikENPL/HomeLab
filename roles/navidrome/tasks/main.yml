@@ -10,7 +10,7 @@
 
 - name: Create music directory
   ansible.builtin.file:
-    path: "{{ navidrome_music_folder }}"
+    path: "{{ music_folder }}"
     state: directory
     mode: '0755'
 

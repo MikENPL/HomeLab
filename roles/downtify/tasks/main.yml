@@ -1,0 +1,18 @@
+- name: Create Downtify directory
+  ansible.builtin.file:
+    path: /opt/downtify
+    state: directory
+    mode: '0755'
+
+- name: Install Downtify compose file
+  ansible.builtin.template:
+    src: docker-compose.yml
+    dest: /opt/downtify/docker-compose.yml
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Start Downtify container
+  community.docker.docker_compose_v2:
+    project_src: /opt/downtify
+    state: present

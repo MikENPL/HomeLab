@@ -1,0 +1,13 @@
+services:
+  downtify:
+    container_name: downtify
+    image: ghcr.io/henriquesebastiao/downtify:latest
+    ports:
+      - '{{ downtify_port }}:8000'
+    volumes:
+      - "{{ music_folder }}:/downloads"
+      - downtify_data:/data
+    restart: unless-stopped
+
+volumes:
+  downtify_data:
