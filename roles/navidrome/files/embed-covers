@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Replace all embedded MP3 pictures with one front cover from each song's folder."""
+import argparse
+from io import BytesIO
+import os
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+
+from mutagen.id3 import APIC, ID3, ID3NoHeaderError
+from mutagen.mp3 import MP3
+from PIL import Image
+
+FORMATS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+
+
+def read_cover(path):
+    data = path.read_bytes()
+    with Image.open(BytesIO(data)) as im:
+        if im.width * im.height > 25_000_000 or getattr(im, "is_animated", False):
+            raise ValueError("oversized or animated cover")
+        im.load()
+        if im.format in ("JPEG", "PNG"):
+            return Image.MIME[im.format], data
+        out = BytesIO()
+        im.convert("RGBA" if im.has_transparency_data else "RGB").save(out, "PNG")
+        return "image/png", out.getvalue()
+
+
+def update(path, mime, data, apply):
+    info = path.stat()
+    if info.st_nlink != 1:
+        raise ValueError("hard-linked file")
+    try:
+        tags = ID3(path, translate=False, load_v1=False)
+        version, start = tags.version[1], tags.size
+    except ID3NoHeaderError:
+        MP3(path)  # Reject non-audio files before adding a new ID3 header.
+        tags, version, start = ID3(), 4, 0
+    if version not in (3, 4):
+        raise ValueError("unsupported ID3 version")
+    pictures = tags.getall("APIC")
+    if len(pictures) == 1 and pictures[0].type == 3 and pictures[0].mime == mime and pictures[0].data == data:
+        return False
+    if not apply:
+        return True
+    tags.delall("APIC")
+    tags.add(APIC(encoding=0, mime=mime, type=3, desc="", data=data))
+    header = BytesIO()
+    tags.save(header, v2_version=version, v1=0)
+    with tempfile.TemporaryDirectory(dir=path.parent) as stage:
+        tmp = Path(stage) / "track.mp3"
+        with tmp.open("wb") as out, path.open("rb") as src:
+            out.write(header.getvalue())
+            src.seek(start)
+            shutil.copyfileobj(src, out)
+            out.flush()
+            os.fsync(out.fileno())
+        check = ID3(tmp, translate=False, load_v1=False)
+        frames = check.getall("APIC")
+        if len(frames) != 1 or frames[0].type != 3 or frames[0].data != data or frames[0].mime != mime:
+            raise ValueError("cover verification failed")
+        for group in (check, tags):
+            group.delall("APIC")
+        if dict(check) != dict(tags) or check.unknown_frames != tags.unknown_frames:
+            raise ValueError("other tags changed during verification")
+        os.chown(tmp, info.st_uid, info.st_gid)
+        shutil.copymode(path, tmp)
+        now = path.lstat()
+        if (info.st_ino, info.st_ctime_ns) != (now.st_ino, now.st_ctime_ns):
+            raise ValueError("file changed while processing")
+        os.replace(tmp, path)
+    return True
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path, help="music root or individual album folder")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true", help="write changes, replacing all existing embedded pictures")
+    mode.add_argument("--dry-run", action="store_true", help="preview only (default)")
+    args = parser.parse_args()
+    if not args.directory.is_dir() or args.directory.is_symlink():
+        parser.error("specify a real directory")
+    total = changed = missing = same = errors = 0
+
+    def warn(message):
+        nonlocal errors
+        print(message, file=sys.stderr)
+        errors += 1
+
+    for folder, dirs, names in os.walk(args.directory, onerror=warn):
+        dirs.sort()
+        root = Path(folder)
+        files = [root / n for n in sorted(names) if not (root / n).is_symlink() and (root / n).is_file()]
+        songs = [p for p in files if p.suffix.lower() == ".mp3"]
+        if not songs:
+            continue
+        total += len(songs)
+        covers = [p for p in files if p.name.lower().startswith("cover") and p.suffix.lower() in FORMATS]
+        if not covers:
+            missing += len(songs)
+            print(f"{root}: no cover, skipping {len(songs)} MP3s")
+            continue
+        if len(covers) > 1:
+            warn(f"{root}: multiple covers, skipping ({', '.join(p.name for p in covers)})")
+            continue
+        try:
+            mime, data = read_cover(covers[0])
+        except Exception as exc:
+            warn(f"{covers[0]}: {exc}")
+            continue
+        count = 0
+        for song in songs:
+            try:
+                if update(song, mime, data, args.apply):
+                    count += 1
+                else:
+                    same += 1
+            except Exception as exc:
+                warn(f"{song}: {exc}")
+        changed += count
+        print(f"{covers[0]} -> {count} of {len(songs)} MP3s ({mime})", flush=True)
+    action = "changed" if args.apply else "would change"
+    print(f"{total} MP3s scanned, {changed} {action}, {same} already match, {missing} without folder art, {errors} errors")
+    return int(bool(errors))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Fill blank albums from track artists recursively under <directory>/*/unknown/"""
+import argparse
+import ctypes as ct
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+EXTENSIONS = set("""
+.aac .ac3 .aif .aiff .alac .ape .au .caf .dff .dsf .flac .m4a .m4b
+.mka .mp2 .mp3 .mpc .oga .ogg .opus .tak .tta .wav .wave .wma .wv
+""".split())
+
+
+def missing_album(path):
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a",
+         "-show_entries", "stream=index:stream_tags=album:format_tags=album",
+         "-of", "json", "-i", str(path.absolute())],
+        capture_output=True, text=True, errors="replace",
+    )
+    if result.returncode:
+        raise ValueError(result.stderr.strip() or "could not read metadata")
+    data = json.loads(result.stdout)
+    streams = data.get("streams", [])
+    if not streams:
+        raise ValueError("no audio stream found")
+    return not any(
+        key.casefold() == "album" and value.strip()
+        for section in [data.get("format", {}), *streams]
+        for key, value in section.get("tags", {}).items()
+    )
+
+
+def load_taglib():
+    lib = ct.CDLL("libtag_c.so.2")
+    ptr, string = ct.c_void_p, ct.c_char_p
+    for name, result, arguments in [
+        ("file_new", ptr, [string]),
+        ("file_free", None, [ptr]),
+        ("file_is_valid", ct.c_int, [ptr]),
+        ("file_tag", ptr, [ptr]),
+        ("file_save", ct.c_int, [ptr]),
+        ("tag_artist", string, [ptr]),
+        ("tag_album", string, [ptr]),
+        ("tag_set_album", None, [ptr, string]),
+        ("tag_free_strings", None, []),
+    ]:
+        function = getattr(lib, "taglib_" + name)
+        function.restype = result
+        function.argtypes = arguments
+    return lib
+
+
+def fill_album(lib, path, preview):
+    handle = lib.taglib_file_new(os.fsencode(path))
+    if not handle:
+        raise ValueError("TagLib cannot open this format")
+    try:
+        if not lib.taglib_file_is_valid(handle):
+            raise ValueError("invalid or unsupported file")
+        tag = lib.taglib_file_tag(handle)
+        if not tag:
+            raise ValueError("cannot access tags")
+        if (lib.taglib_tag_album(tag) or b"").decode().strip():
+            return
+        artist = (lib.taglib_tag_artist(tag) or b"").decode().strip()
+        if not artist:
+            print(f"{path}: skipped (no artist)", file=sys.stderr)
+            return
+        if not preview:
+            lib.taglib_tag_set_album(tag, artist.encode())
+            if not lib.taglib_file_save(handle):
+                raise ValueError("could not save album")
+        print(f"{path} -> {artist}", flush=True)
+    finally:
+        lib.taglib_tag_free_strings()
+        lib.taglib_file_free(handle)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", nargs="?", default=".", help="music folder (default is current directory)")
+    parser.add_argument("--dry-run", action="store_true", help="preview changes without writing")
+    args = parser.parse_args()
+    try:
+        lib = load_taglib()
+    except OSError as error:
+        parser.error(str(error))
+    if not shutil.which("ffprobe"):
+        parser.error("ffprobe is required (part of FFmpeg)")
+    status = 0
+
+    def warn(error):
+        nonlocal status
+        print(error, file=sys.stderr)
+        status = 1
+
+    root = Path(args.directory)
+    for folder, dirs, files in os.walk(root, onerror=warn):
+        depth = len(Path(folder).relative_to(root).parts)
+        if depth == 1:
+            dirs[:] = [name for name in dirs if name == "unknown"]
+        if depth < 2:
+            dirs.sort()
+            continue
+        dirs.sort()
+        for name in sorted(files):
+            path = Path(folder, name)
+            if path.suffix.lower() not in EXTENSIONS or not path.is_file():
+                continue
+            try:
+                if not path.is_symlink() and missing_album(path):
+                    fill_album(lib, path, args.dry_run)
+            except (OSError, ValueError) as error:
+                warn(f"{path}: {error}")
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())
