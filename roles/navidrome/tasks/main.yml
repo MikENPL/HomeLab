@@ -29,11 +29,12 @@
     enabled: true
     state: started
 
-- name: Install audio metadata tools
+- name: Install additional packages
   ansible.builtin.apt:
     name:
       - ffmpeg
       - libtag-c2
+      - acl
     state: present
 
 - name: Install scripts
