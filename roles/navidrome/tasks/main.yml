@@ -29,13 +29,27 @@
     enabled: true
     state: started
 
+- name: Add NodeSource signing key
+  ansible.builtin.get_url:
+    url: https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
+    dest: /usr/share/keyrings/nodesource.asc
+    mode: '0644'
+
+- name: Add NodeSource repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/nodesource.asc] https://deb.nodesource.com/node_24.x nodistro main"
+    filename: nodesource
+    state: present
+    update_cache: true
+
 - name: Install additional packages
   ansible.builtin.apt:
     name:
       - ffmpeg
-      - libtag-c2
       - acl
       - kid3-cli
+      - nodejs
+      - yt-dlp
     state: present
 
 - name: Install scripts
@@ -46,6 +60,4 @@
     group: root
     mode: '0755'
   loop:
-    - channel-covers
-    - embed-covers
-    - missing-albums
+    - pipeline.py
