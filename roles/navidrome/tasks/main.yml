@@ -36,11 +36,16 @@
     mode: '0644'
 
 - name: Add NodeSource repository
-  ansible.builtin.apt_repository:
-    repo: "deb [signed-by=/usr/share/keyrings/nodesource.asc] https://deb.nodesource.com/node_24.x nodistro main"
-    filename: nodesource
+  ansible.builtin.deb822_repository:
+    name: nodesource
+    types: [deb]
+    uris: https://deb.nodesource.com/node_24.x
+    suites: [nodistro]
+    components: [main]
+    signed_by: /usr/share/keyrings/nodesource.asc
+    install_python_debian: true
     state: present
-    update_cache: true
+  register: nodesource
 
 - name: Install additional packages
   ansible.builtin.apt:
@@ -54,10 +59,8 @@
 
 - name: Install scripts
   ansible.builtin.copy:
-    src: "{{ item }}"
-    dest: "/opt/scripts/{{ item }}"
+    src: "{{ role_path }}/files/"
+    dest: /opt/scripts/
     owner: root
     group: root
     mode: '0755'
-  loop:
-    - pipeline.py
