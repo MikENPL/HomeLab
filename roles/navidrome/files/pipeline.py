@@ -18,7 +18,11 @@ def usage():
 
     -m, --mode: Select mode of operation, possible values: [video, playlist, cover]
 
-    -l, --link: Provide a link to a youtube channel to download it's cover image. [cover]
+    -l, --link <url>: Provide a link to a youtube channel to download it's cover image. [cover]
+
+    -a, --artists <artists>: Set artists across an album. [playlist]
+
+    -d, --directory <directory>: Set the directory to work on. [cover (optional), playlist]
     """)
 def sanitize(value: str):
     value = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f]', "_", value)
@@ -39,11 +43,19 @@ def video_pipeline():
             "-c", "select all",
             "-c", f"set album {quote(artist)}",
             "-c", f"set albumartist {quote(artist)}",
-            #"-c", "set picture ''",
+            "-c", "set picture ''",
             directory
         ], check=True)
 
-def cover_pipeline(link: str):
+def cover_pipeline(link: str, directory: Path | None = None):
+    if "youtube" in link:
+        youtube_cover_pipeline(link, directory)
+        return
+    if directory is None: sys.exit("Missing required argument: -d, --directory")
+
+    urlretrieve(link, directory/"cover.jpg")
+
+def youtube_cover_pipeline(link: str, directory:Path | None = None):
     with yt_dlp.YoutubeDL({"quiet": True}) as ydl:
         info = ydl.extract_info(link, download=False, process=False)
 
@@ -51,7 +63,8 @@ def cover_pipeline(link: str):
     if not channel:
         sys.exit("Could not determine channel name.")
 
-    directory = Path(sanitize(channel)) / "unknown"
+    if directory is None:
+        directory = Path(sanitize(channel)) / "unknown"
 
     avatar = next(
         (t["url"] for t in info.get("thumbnails", [])
@@ -66,14 +79,18 @@ def cover_pipeline(link: str):
 
 def playlist_pipeline():
     pass
+
+
 def main():
     mode = None
     link = None
+    artists = None
+    directory = None
     try:
         opts, args = getopt.gnu_getopt(
             sys.argv[1:],
-            "hm:l:",
-            ["help", "mode=", "link="]
+            "hm:l:a:d:",
+            ["help", "mode=", "link=", "artists=", "directory="]
         )
     except getopt.GetoptError as err:
         usage()
@@ -91,6 +108,8 @@ def main():
                 sys.exit(f"Invalid mode: {value}. Expected: {', '.join(Mode)}")
         elif opt in ("-l", "--link"):
             link = value
+        elif opt in ("-d", "--directory"):
+            directory = Path(value)
     if mode is None:
         sys.exit("Missing required argument: -m, --mode")
 
@@ -104,7 +123,7 @@ def main():
         case Mode.COVER:
             if link is None: sys.exit("Missing required argument: -l, --link")
             os.chdir(MUSIC_PATH)
-            cover_pipeline(link)
+            cover_pipeline(link, directory)
 
 if __name__ == "__main__":
     main()
