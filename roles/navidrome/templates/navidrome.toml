@@ -1,3 +1,5 @@
 MusicFolder = "{{ music_folder }}"
 BaseUrl = "{{ navidrome_url }}"
 Port = {{ navidrome_port }}
+  ShareURL = "http://65.108.71.229:{{ nginx_port }}{{ navidrome_url }}"
+DefaultShareExpiration = "168h"
